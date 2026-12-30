@@ -1,0 +1,4 @@
+models/*.gz
+progress/
+server.pid
+server.log

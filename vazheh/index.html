@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vazheh</title>
+<meta name="description" content="Speech to text in Farsi and English.">
+<meta name="theme-color" content="#f5f5f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0a09" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="icons/favicon.png" alt="" width="32" height="32"><span data-t="name">Vazheh</span></div>
+  <nav>
+    <div class="lang">
+      <button type="button" id="langBtn" class="pill small" aria-haspopup="menu" aria-expanded="false" aria-controls="langMenu"><i class="globe" aria-hidden="true"></i><span id="langLabel"></span><i class="caret" aria-hidden="true"></i></button>
+      <div id="langMenu" role="menu" hidden></div>
+    </div>
+    <button type="button" id="openPacks" class="pill small" data-t="packs">Languages</button>
+  </nav>
+</header>
+
+<main>
+  <section class="stage">
+    <h1 data-t="tagline">Speech to text in Farsi</h1>
+    <canvas id="orb" width="640" height="640" aria-hidden="true"></canvas>
+    <p id="status" role="status" aria-live="polite"></p>
+    <div class="actions">
+      <button type="button" id="record" class="pill primary large" data-icon="mic" disabled><i aria-hidden="true"></i><span></span></button>
+      <button type="button" id="filebtn" class="pill large" data-t="file" hidden>Open file</button>
+      <input type="file" id="file" accept="audio/*,video/*" hidden>
+    </div>
+    <p id="hint" class="muted" data-t="needPack" hidden></p>
+  </section>
+
+  <section class="card" aria-labelledby="transcriptTitle">
+    <h2 id="transcriptTitle" data-t="transcript">Transcript</h2>
+    <div id="media" hidden>
+      <video id="player" controls playsinline preload="metadata"></video>
+      <p id="playerNote" class="muted" data-t="noPlayback" hidden></p>
+    </div>
+    <section id="fileProgress" class="file-progress" hidden>
+      <div class="progress-head"><strong id="projectName" dir="auto"></strong><span id="projectPct"></span></div>
+      <progress id="projectBar" max="1" value="0"></progress>
+      <p id="projectInfo"></p>
+      <div class="progress-actions"><button type="button" id="resume" class="pill small primary"></button><button type="button" id="clearProject" class="pill small quiet"></button></div>
+      <div id="chunkList" class="chunk-list"></div>
+    </section>
+    <div id="out" tabindex="0"></div>
+    <label class="option"><input type="checkbox" id="tidy"><span data-t="tidy">Tidy Persian text</span></label>
+    <label class="option"><input type="checkbox" id="times"><span data-t="times">Show times</span></label>
+    <label class="option"><input type="checkbox" id="editing"><span data-t="editing">Edit words</span></label>
+    <details><summary data-t="list">Replacement list (heard = preferred, one per line)</summary><textarea id="list" rows="4" dir="auto"></textarea></details>
+    <div class="tools">
+      <button type="button" id="vtt" class="pill small">VTT</button>
+      <button type="button" id="json" class="pill small">JSON</button>
+      <button type="button" id="undoEdit" class="pill small" data-t="undoEdit" disabled>Undo edit</button>
+      <button type="button" id="restore" class="pill small" data-t="restore">Restore original</button>
+      <button type="button" id="copy" class="pill small" data-t="copy">Copy</button>
+      <button type="button" id="share" class="pill small" data-t="share">Share</button>
+      <button type="button" id="txt" class="pill small" data-t="txt">Text file</button>
+      <button type="button" id="srt" class="pill small" data-t="srt">Subtitles</button>
+      <button type="button" id="audio" class="pill small" data-t="audio" hidden>Audio</button>
+      <button type="button" id="clear" class="pill small quiet" data-t="clear">Clear</button>
+    </div>
+  </section>
+</main>
+
+<footer><a href="https://github.com/Ronin9388/Vazheh" target="_blank" rel="noopener" data-t="privacy">On-device with tinyasr</a></footer>
+
+<div id="toast" hidden role="status"><span data-t="cleared">Transcript cleared</span><button type="button" id="undo" data-t="undo">Undo</button></div>
+
+<dialog id="packs" aria-labelledby="packsTitle">
+  <div class="sheet-head">
+    <h2 id="packsTitle" data-t="packs">Language packs</h2>
+    <button type="button" id="closePacks" class="pill small" data-t="close">Close</button>
+  </div>
+  <p class="muted" data-t="packsHint"></p>
+  <input type="search" id="search" autocomplete="off">
+  <p id="packError" class="error" role="alert"></p>
+  <div class="sheet-body">
+    <h3 id="installedTitle" data-t="installed">Installed</h3>
+    <ul id="installed"></ul>
+    <h3 id="availableTitle" data-t="available">Available</h3>
+    <ul id="available"></ul>
+    <p id="noMatch" class="muted" data-t="noMatch" hidden></p>
+  </div>
+</dialog>
+</body>
+</html>
