@@ -5,10 +5,13 @@ export async function openMic(onChunk) {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
   const ctx = new AudioContext();
   try {
-    // fetched first and loaded from memory: the Android WebView reliably serves fetch() from the APK
-    const source = await (await fetch("js/worklet.js")).blob();
-    const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
-    try { await ctx.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
+    if (location.protocol === "chrome-extension:") await ctx.audioWorklet.addModule("js/worklet.js");  // blob: scripts are not allowed there
+    else {
+      // fetched first and loaded from memory: the Android WebView reliably serves fetch() from the APK
+      const source = await (await fetch("js/worklet.js")).blob();
+      const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+      try { await ctx.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
+    }
     const node = new AudioWorkletNode(ctx, "capture");
     node.port.onmessage = e => onChunk(e.data);
     ctx.createMediaStreamSource(stream).connect(node);

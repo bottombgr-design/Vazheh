@@ -3,7 +3,7 @@ import { viewWords, parseList } from "./correct.js";
 import * as store from "./store.js";
 import { Engine } from "./engine.js";
 import { openMic, join, wav } from "./audio.js";
-import { openMedia, PART_SECONDS } from "./media.js";
+import { openMedia, split, PART_SECONDS } from "./media.js";
 import * as progress from "./progress.js";
 import { hasServer } from "./server.js";
 import { createOrb } from "./orb.js";
@@ -57,24 +57,17 @@ const langLabel = code => code === "auto" ? t("auto") : langName(code, ui).nativ
 function renderLangs() {
   const codes = ["auto", "fa", "en", ...extraLangs()];
   if (!codes.includes(choice)) choice = "auto";
-  $("langLabel").textContent = langLabel(choice);
-  $("langBtn").title = `${t("spoken")}: ${langLabel(choice)}`;
-  $("langBtn").disabled = !["idle", "setup"].includes(phase);
-  if ($("langBtn").disabled) toggleMenu(false);
-  $("langMenu").replaceChildren(...codes.map(code => {
+  const locked = !["idle", "setup"].includes(phase);
+  $("spoken").replaceChildren(...codes.map(code => {
     const b = document.createElement("button");
-    b.type = "button"; b.setAttribute("role", "menuitemradio");
+    b.type = "button"; b.setAttribute("role", "radio"); b.disabled = locked;
     b.setAttribute("aria-checked", String(code === choice));
     b.textContent = langLabel(code);
     if (code === "auto") { const s = document.createElement("small"); s.textContent = t("autoLabel"); b.append(s); }
-    b.onclick = () => { choice = code; pref.set("lang", code); toggleMenu(false); renderLangs(); $("langBtn").focus(); };
+    b.onclick = () => { choice = code; pref.set("lang", code); renderLangs(); };
     return b;
   }));
-}
-function toggleMenu(show = $("langMenu").hidden) {
-  $("langMenu").hidden = !show;
-  $("langBtn").setAttribute("aria-expanded", String(show));
-  if (show) $("langMenu").querySelector('[aria-checked="true"]')?.focus();
+  for (const b of document.querySelectorAll("[data-ui]")) b.setAttribute("aria-pressed", String(b.dataset.ui === ui));
 }
 
 // ---------- screen state ----------
@@ -87,8 +80,8 @@ function setPhase(next) {
     : next === "setup" ? (downloads.has("en-fa") ? t("cancel") : t("download", { mb: num(packSize(BASE_PACK)) })) : t("record");
   rec.dataset.icon = next === "recording" ? "stop" : next === "setup" ? (downloads.has("en-fa") ? "close" : "download") : "mic";
   rec.disabled = !["idle", "setup", "recording"].includes(next);
-  $("filebtn").hidden = next === "setup" || next === "boot";
   $("filebtn").disabled = next !== "idle";
+  $("renew").disabled = !["idle", "setup"].includes(next);
   $("hint").hidden = next !== "setup";
   if (next === "idle") orb.set("idle");
   renderLangs();
@@ -103,7 +96,7 @@ const view = words => viewWords(words, { tidyOn: pref.get("tidy", false), list: 
 function textOf(words) {
   return view(words).reduce((s, w) => s + (/^\n+$/.test(w.text) ? w.text : (s && !s.endsWith("\n") && !w.join ? " " : "") + w.text), "");
 }
-const allText = () => segments.map(s => textOf(s.words)).filter(Boolean).join("\n\n");
+const allText = (list = segments) => list.map(s => textOf(s.words)).filter(Boolean).join("\n\n");
 
 function renderTranscript() {
   const out = $("out"), nodes = [];
@@ -124,7 +117,8 @@ function renderTranscript() {
       if (/^\n+$/.test(w.text)) { para(); continue; }
       if (p.childNodes.length && !w.join) p.append(" ");
       const playable = !partial && si === audioSegment;
-      const el = document.createElement(playable || (!partial && $("editing").checked) ? "button" : "span");
+      const editable = !partial && $("editing").checked;
+      const el = document.createElement(playable || editable ? "button" : "span");
       el.textContent = w.text;
       if (partial) el.className = "partial";
       if (playable) {
@@ -133,21 +127,37 @@ function renderTranscript() {
         el.onclick = () => seek(w.start);
       }
       if (w.changed) el.classList.add("changed");
-      if (!partial && $("editing").checked) { el.classList.add("word"); el.onclick = () => editWord(w); }
+      if (editable) {
+        el.type = "button"; el.classList.add("word");
+        el.onclick = () => { if (playable) seek(w.start); offerEdit(w, el); };
+      }
       p.append(el);
     }
   });
   const empty = !nodes.length;
   if (empty) { const e = document.createElement("p"); e.className = "empty"; e.textContent = t("empty"); nodes.push(e); }
   out.replaceChildren(...nodes);
+  hideChip();
   if (follow) out.scrollTop = out.scrollHeight;
   const has = segments.some(s => s.words.length), busy = phase === "recording" || phase === "working" || phase === "starting";
-  for (const id of ["copy", "share", "txt", "srt", "vtt", "json", "clear", "restore"]) $(id).disabled = !has || busy;
-  $("share").hidden = !navigator.share && !window.Android;
-  $("audio").hidden = !lastAudio || busy;
+  $("clear").disabled = !has || busy;
+  $("restore").disabled = !has || busy;
+  $("extract").disabled = (!has && !lastAudio) || busy;
+  if ($("extract").disabled) toggle("extract", false);
+  for (const b of $("extractMenu").children) b.disabled = b.dataset.x === "audio" ? !lastAudio : !has;
+  $("extractMenu").querySelector('[data-x="share"]').hidden = !navigator.share && !window.Android;
   wordEls = [...out.querySelectorAll(".word")]; nowEl = null;
 }
 let wordEls = [], nowEl = null;
+let chosen = null;
+function hideChip() { $("editChip").hidden = true; chosen?.el.classList.remove("chosen"); chosen = null; }
+function offerEdit(w, el) {
+  hideChip();
+  chosen = { w, el }; el.classList.add("chosen");
+  $("editChip").textContent = t("editThis", { word: w.text });
+  $("editChip").hidden = false;
+}
+$("editChip").onclick = () => { const c = chosen; if (!c) return; $("player").pause(); hideChip(); editWord(c.w, c.el); };
 function seek(time) { $("player").currentTime = time; $("player").play().catch(() => {}); }
 $("out").addEventListener("scroll", () => { const o = $("out"); follow = o.scrollTop + o.clientHeight >= o.scrollHeight - 40; });
 const save = () => pref.set("segments", segments.filter(s => s.words.length));
@@ -182,6 +192,8 @@ $("player").addEventListener("loadedmetadata", () => {
   pl.classList.toggle("audio", !pl.videoWidth);  // a video container without picture, or the reverse
 });
 $("player").addEventListener("error", () => { if ($("player").getAttribute("src")) $("playerNote").hidden = false; });
+$("player").addEventListener("play", () => { if (phase === "idle") orb.set("working"); });
+for (const type of ["pause", "ended", "emptied"]) $("player").addEventListener(type, () => { if (phase === "idle") orb.set("idle"); });
 $("player").addEventListener("timeupdate", () => {
   const time = $("player").currentTime;
   let lo = 0, hi = wordEls.length;
@@ -329,6 +341,13 @@ function hideFinishedJob() {
   if (job && !run && finished(job)) { job = jobFile = null; renderJob(); }
 }
 
+const showParts = (open = pref.get("partsOpen", false)) => {
+  $("partsToggle").setAttribute("aria-expanded", String(open));
+  $("chunkList").hidden = !open;
+  $("partsLabel").textContent = t("partsTitle", { n: num(job?.chunks.length || 0) });
+};
+$("partsToggle").onclick = () => { pref.set("partsOpen", $("chunkList").hidden); showParts(); };
+
 // cards are created once and then only updated, so long files stay smooth
 function renderJob() {
   $("fileProgress").hidden = !job;
@@ -343,7 +362,9 @@ function renderJob() {
   $("resume").hidden = finished(job) || phase === "setup";
   $("resume").textContent = run ? t("pause") : t("resume");
   $("resume").disabled = !run && phase !== "idle";
-  $("clearProject").textContent = finished(job) ? t("hideParts") : t("clearProgress");
+  $("clearProject").hidden = finished(job);  // finished parts are folded away instead of discarded
+  $("clearProject").textContent = t("clearProgress");
+  showParts();
   const list = $("chunkList");
   while (list.children.length > total) list.lastElementChild.remove();
   job.chunks.forEach((c, i) => {
@@ -355,7 +376,7 @@ function renderJob() {
     }
     const p = part(job, c), text = c.state === "done" ? textOf(c.words) : "";
     const state = c.state === "done" ? percent(1) : c.state === "working" ? percent(p) : t(c.state === "error" ? "partError" : "queued");
-    const sig = [ui, c.state, state, c.start, c.end, text.length].join("|");
+    const sig = [ui, c.state, state, c.start, c.end, text.length, !!c.cleared].join("|");
     if (card.dataset.sig === sig) return;
     card.dataset.sig = sig; card.dataset.state = c.state;
     card.querySelector("strong").textContent = t("part", { n: num(i + 1) });
@@ -365,30 +386,35 @@ function renderJob() {
     card.querySelector("span").textContent = state;
     card.querySelector("progress").value = p;
     const body = card.querySelector("p");
-    body.textContent = c.state === "done" ? text || t("noSpeechPart") : "";
+    body.textContent = c.state === "done" ? text || t(c.cleared ? "clearedPart" : "noSpeechPart") : "";
     body.classList.toggle("muted", !text);
   });
 }
 
-// how many copies of the engine share the work: one per 8 processor threads, if memory allows
+// How many copies of the engine share the work. With worker threads (PC) each copy gets several;
+// without them (Android) one copy per two processor cores is the only way to use more than one.
 function engineCount() {
   const forced = pref.get("engines", 0);
   if (forced) return forced;
   const cores = navigator.hardwareConcurrency || 2, memory = navigator.deviceMemory || 4;
-  return self.crossOriginIsolated && memory >= 8 ? Math.min(3, Math.max(1, Math.floor(cores / 6))) : 1;
+  if (self.crossOriginIsolated) return memory >= 8 ? Math.min(3, Math.max(1, Math.floor(cores / 4))) : 1;
+  return memory >= 4 ? Math.min(3, Math.max(1, Math.floor(cores / 2))) : 1;
 }
 
 async function detectLanguage(media) {
   const heard = [];
+  let best = null;
   const it = media.parts(30);
   try {
     for await (const { pcm } of it) {
       heard.push(pcm);
       const found = await engine.detect(join(heard), candidates());
+      best = found.lang || best;
       if (found.lang && (found.p >= 0.65 || heard.length >= 4)) return exact(found.lang);
       if (heard.length >= 10) break;
     }
   } finally { await it.return(); }
+  if (best) return exact(best);  // a short file ends before the detector is sure: take its best guess
   throw new Error(t("noLanguage"));
 }
 
@@ -407,6 +433,7 @@ function openFile(file) {
 
 async function runFile(file) {
   if (phase !== "idle") return fail("busy");
+  dropUndo();
   const resuming = !!job && sameFile(file, job) && !finished(job);
   if (job && !resuming && !finished(job) && !confirm(t("replaceJob", { name: job.file.name }))) return;
   let over;
@@ -486,33 +513,6 @@ async function processParts(me, media) {
     renderJob();
   };
 
-  const work = async (worker) => {
-    const threads = worker.threads;
-    for (let value; (value = await nextPart());) {
-      const { index, start, pcm } = value;
-      const chunk = job.chunks[index] ||= {};
-      Object.assign(chunk, { start: start / 16000, end: (start + pcm.length) / 16000, state: "working", progress: 0 });
-      paint(true);
-      let words;
-      for (let attempt = 1; !words; attempt++) {
-        try {
-          await worker.load(packFor(job.lang));
-          words = await worker.file(pcm.slice(), job.lang, p => { chunk.progress = p; paint(); });
-        } catch (err) {
-          if (me.stopped) return;
-          if (attempt === 2) { chunk.state = "error"; throw err; }
-          console.warn("engine restarted:", err, threads);
-          worker.dispose();
-        }
-      }
-      if (me.stopped) return;
-      for (const w of words) { w.start += chunk.start; w.end += chunk.start; }
-      Object.assign(chunk, { state: "done", words, progress: 1 });
-      showJobSegment(); paint(true);
-      await progress.save(job);
-    }
-  };
-
   const n = engineCount();
   if (n > 1) {
     const threads = Math.max(1, Math.min(4, Math.floor((navigator.hardwareConcurrency || 2) / n)));
@@ -520,10 +520,49 @@ async function processParts(me, media) {
     engine.threads = threads;
     for (let i = 1; i < n; i++) me.engines.push(new Engine(threads));
   }
+
+  // one piece of a part on one engine; a crashed engine is restarted once
+  const recognise = async (worker, pcm, onProgress) => {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await worker.load(packFor(job.lang));
+        return await worker.file(pcm.slice(), job.lang, onProgress);
+      } catch (err) {
+        if (me.stopped || attempt === 2) throw err;
+        console.warn("engine restarted:", err);
+        worker.dispose();
+      }
+    }
+  };
+
   try {
-    const results = await Promise.allSettled(me.engines.map(work));
-    const failed = results.find(r => r.status === "rejected");
-    if (failed) throw failed.reason;
+    // a phone may not have room for every copy: keep the ones that start
+    const started = await Promise.allSettled(me.engines.map(e => e.load(packFor(job.lang))));
+    if (started[0].status === "rejected") throw started[0].reason;
+    me.engines = me.engines.filter((e, i) => started[i].status === "fulfilled" || (e.dispose(), false));
+
+    for (let value; (value = await nextPart());) {
+      const { index, start, pcm } = value;
+      const chunk = job.chunks[index] ||= {};
+      Object.assign(chunk, { start: start / 16000, end: (start + pcm.length) / 16000, state: "working", progress: 0 });
+      paint(true);
+      const pieces = split(pcm, me.engines.length), done = pieces.map(() => 0);
+      const results = await Promise.allSettled(pieces.map((piece, i) => recognise(me.engines[i], piece.pcm, p => {
+        done[i] = p * piece.pcm.length;
+        chunk.progress = done.reduce((a, b) => a + b, 0) / pcm.length;
+        paint();
+      })));
+      if (me.stopped) return;
+      const failed = results.find(r => r.status === "rejected");
+      if (failed) { chunk.state = "error"; throw failed.reason; }
+      const words = results.flatMap((r, i) => {
+        for (const w of r.value) { w.start += chunk.start + pieces[i].offset; w.end += chunk.start + pieces[i].offset; }
+        return r.value;
+      });
+      Object.assign(chunk, { state: "done", words, progress: 1 });
+      showJobSegment(); paint(true);
+      await progress.save(job);
+    }
     if (me.stopped) return;
     // the real length can differ a little from what the file's header promised
     job.chunks.length = Math.max(count, 1);
@@ -596,7 +635,7 @@ function packRow(pack) {
   const d = downloads.get(pack.id);
   if (pack.base) { button.textContent = t("builtIn"); button.disabled = true; }
   else if (d) {
-    button.textContent = `${t("cancel")} · ${num(Math.floor(d.progress * 100))}${ui === "fa" ? "٪" : "%"}`;
+    button.textContent = `${t("cancelWord")} · ${num(Math.floor(d.progress * 100))}${ui === "fa" ? "٪" : "%"}`;
     button.onclick = () => d.abort.abort();
     const bar = document.createElement("progress"); bar.max = 1; bar.value = d.progress;
     bar.setAttribute("aria-label", title.native);
@@ -626,7 +665,7 @@ function updateRow(id) {
   const d = downloads.get(id), bar = old.querySelector("progress"), btn = old.querySelector("button");
   if (!d || !bar) return;
   bar.value = d.progress;
-  btn.textContent = `${t("cancel")} · ${num(Math.floor(d.progress * 100))}${ui === "fa" ? "٪" : "%"}`;
+  btn.textContent = `${t("cancelWord")} · ${num(Math.floor(d.progress * 100))}${ui === "fa" ? "٪" : "%"}`;
 }
 
 function renderPacks() {
@@ -660,11 +699,11 @@ async function downloadBlob(blob, name) {
 }
 const stamp = () => new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-");
 
-function subtitles() {
+function subtitles(list = segments) {
   const time = s => new Date(Math.round(s * 1000)).toISOString().slice(11, 23).replace(".", ",");
   const cues = [];
   let offset = 0;
-  for (const seg of segments) {
+  for (const seg of list) {
     let cue = [], last = 0;
     const flush = () => { if (cue.length) cues.push([offset + cue[0].start, offset + cue.at(-1).end, textOf(cue)]); cue = []; };
     for (const w of seg.words) {
@@ -679,25 +718,130 @@ function subtitles() {
 }
 
 let undoTimer, removed = null;
+function dropUndo() { clearTimeout(undoTimer); removed = null; $("toast").hidden = true; }
+// Clear takes the text off the screen. It is kept in Recent first; audio and file progress stay.
 function clearAll() {
-  removed = { segments, lastAudio, audioSegment };
-  segments = []; open = []; setAudio(null); hideFinishedJob(); save(); renderTranscript();
+  if (!remember() && !confirm(t("recentFull"))) return;
+  const parts = (job?.chunks || []).filter(c => c.state === "done").map(c => [c, c.words, c.cleared]);
+  removed = { segments, audioSegment, project, parts };
+  for (const [c] of parts) { c.words = []; c.cleared = true; }
+  if (job && !finished(job)) progress.save(job);
+  setProject(newId());  // what comes next is a new entry in Recent
+  segments = []; open = []; audioSegment = null; hideFinishedJob(); save(); renderTranscript(); renderJob(); renderRecent();
   $("toast").hidden = false;
   clearTimeout(undoTimer);
-  undoTimer = setTimeout(() => { $("toast").hidden = true; removed = null; }, 6000);
+  undoTimer = setTimeout(dropUndo, 6000);
 }
 $("undo").onclick = () => {
   if (!removed || phase !== "idle") return;
-  segments = removed.segments;
-  setAudio(removed.lastAudio); audioSegment = removed.audioSegment;
-  removed = null; $("toast").hidden = true; save(); renderTranscript();
+  segments = [...removed.segments, ...segments];
+  audioSegment = removed.audioSegment;
+  setProject(removed.project);
+  for (const [c, words, cleared] of removed.parts) { c.words = words; c.cleared = cleared; }
+  if (job && !finished(job) && removed.parts.length) progress.save(job);
+  dropUndo(); save(); renderTranscript(); renderJob(); renderRecent();
 };
+
+// ---------- projects ----------
+const recents = () => pref.get("recent", []);
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+let project = pref.get("project", null) || newId();
+const setProject = id => { project = id; pref.set("project", id); };
+setProject(project);
+function titleOf(list) {
+  const file = list.find(s => s.job)?.job.split("|")[0];
+  if (file) return file;
+  const text = allText(list).replace(/\s+/g, " ");
+  return text.length > 40 ? text.slice(0, 40).trim() + "…" : text;
+}
+function remember() {
+  const kept = segments.filter(s => s.words.length).map(s => ({ lang: s.lang, ...(s.job ? { job: s.job } : {}), words: s.words.map(({ src, ...w }) => w) }));
+  if (!kept.length) return true;
+  const list = [{ id: project, at: Date.now(), title: titleOf(kept), segments: kept }, ...recents().filter(e => e.id !== project)].slice(0, 5);
+  // very long projects may not all fit in the app's storage: the oldest make room
+  while (list.length) {
+    try { localStorage.setItem("vazheh.recent", JSON.stringify(list)); return true; }
+    catch { if (list.length === 1) return false; list.pop(); }
+  }
+}
+async function renew() {
+  if (!["idle", "setup"].includes(phase)) return fail("busy");
+  if (job && !finished(job) && !confirm(t("replaceJob", { name: job.file.name }))) return;
+  if (!remember() && !confirm(t("recentFull"))) return;
+  dropUndo(); history.length = 0; setProject(newId());
+  segments = []; open = []; job = jobFile = null; follow = true;
+  setAudio(null); save(); $("undoEdit").disabled = true;
+  await progress.clear();
+  renderJob(); renderTranscript(); orb.set("idle"); status("renewed");
+  scrollTo(0, 0);
+}
+function renderRecent() {
+  const list = recents();
+  const rows = list.map(project => {
+    const li = document.createElement("li");
+    const name = document.createElement("strong"); name.className = "title"; name.dir = "auto";
+    name.textContent = project.title || titleOf(project.segments);
+    const when = document.createElement("small");
+    when.textContent = new Date(project.at).toLocaleString(ui === "fa" ? "fa-IR" : "en-US", { dateStyle: "medium", timeStyle: "short" });
+    const text = document.createElement("p"); text.dir = "auto"; text.textContent = allText(project.segments);
+    const more = document.createElement("button"); more.type = "button"; more.className = "pill small primary"; more.textContent = t("extract");
+    const x = document.createElement("div"); x.className = "x"; x.hidden = true;
+    for (const kind of ["copy", "share", "txt", "srt", "vtt", "json"]) {
+      if (kind === "share" && !navigator.share && !window.Android) continue;
+      const b = document.createElement("button"); b.type = "button"; b.className = "pill small";
+      b.textContent = $("extractMenu").querySelector(`[data-x="${kind}"]`).textContent;
+      b.onclick = async () => { if (await extract(kind, project.segments) && kind === "copy") b.textContent = t("copied"); };
+      x.append(b);
+    }
+    more.onclick = () => x.hidden = !x.hidden;
+    li.append(name, when, text, more, x);
+    return li;
+  });
+  if (!rows.length) { const li = document.createElement("li"); li.textContent = t("recentEmpty"); rows.push(li); }
+  $("recentList").replaceChildren(...rows);
+  for (const b of document.querySelectorAll(".clear-recent")) b.disabled = !list.length;
+}
+
+// ---------- extraction ----------
+async function extract(kind, list = segments) {
+  const save = (text, type, ext) => downloadBlob(new Blob([text], { type: type + ";charset=utf-8" }), `vazheh-${stamp()}.${ext}`);
+  try {
+    if (kind === "copy") { native ? native.copy(allText(list)) : await navigator.clipboard.writeText(allText(list)); status("copied"); }
+    else if (kind === "share") native ? native.share(allText(list)) : await navigator.share({ text: allText(list) }).catch(() => {});
+    else if (kind === "txt") await save(allText(list), "text/plain", "txt");
+    else if (kind === "srt") await save(subtitles(list), "application/x-subrip", "srt");
+    else if (kind === "vtt") await save("WEBVTT\n\n" + subtitles(list).replace(/(\d\d:\d\d:\d\d),(\d{3})/g, "$1.$2"), "text/vtt", "vtt");
+    else if (kind === "json") await save(JSON.stringify({ version: 1, segments: list.map(s => ({ lang: s.lang,
+      words: s.words.map(w => ({ start: w.start, end: w.end, recognised: w.text, text: w.fix ?? w.text })) })) }, null, 2), "application/json", "json");
+    else if (kind === "audio" && lastAudio) await downloadBlob(lastAudio instanceof Blob ? lastAudio : wav(lastAudio),
+      lastAudio instanceof File ? lastAudio.name : `vazheh-${stamp()}.wav`);
+    return true;
+  } catch (err) { fail("errGeneric", { msg: err.message }); return false; }
+}
+
+// ---------- menus and sheets ----------
+const MENUS = { main: ["menuBtn", "mainMenu"], extract: ["extract", "extractMenu"] };
+function toggle(name, show = $(MENUS[name][1]).hidden) {
+  const [button, menu] = MENUS[name];
+  $(menu).hidden = !show;
+  $(button).setAttribute("aria-expanded", String(show));
+}
+const closeMenus = () => { toggle("main", false); toggle("extract", false); };
+function openSheet(id, target) {
+  closeMenus();
+  $("packError").textContent = ""; renderPacks(); renderLangs(); renderRecent();
+  $(id).showModal();
+  $(id).querySelector(".sheet-body").scrollTop = 0;
+  if (target) $(target).scrollIntoView({ block: "start" });
+}
 
 // ---------- Android app hooks ----------
 window.vazhehStop = () => { if (phase === "recording") stopRecording(); };
 window.vazhehBack = () => {
-  if (!$("langMenu").hidden) { toggleMenu(false); return true; }
-  return $("packs").open && ($("packs").close(), true);
+  const menu = !$("mainMenu").hidden || !$("extractMenu").hidden;
+  if (menu) { closeMenus(); return true; }
+  const sheet = document.querySelector("dialog[open]");
+  return !!sheet && (sheet.close(), true);
 };
 window.vazhehSaveFailed = () => fail("errSave");
 
@@ -708,7 +852,8 @@ function applyUi() {
   document.title = ui === "fa" ? "واژه" : "Vazheh";
   for (const el of document.querySelectorAll("[data-t]:not(.word)")) if (STRINGS[ui][el.dataset.t]) el.textContent = t(el.dataset.t);
   $("search").placeholder = t("search"); $("search").setAttribute("aria-label", t("search"));
-  $("langMenu").setAttribute("aria-label", t("spoken"));
+  $("menuBtn").setAttribute("aria-label", t("settings"));
+  renderRecent();
   status(...statusKey);
   setPhase(phase); renderPacks();
 }
@@ -717,7 +862,7 @@ $("record").onclick = () => {
   if (phase === "recording") return stopRecording();
   if (phase === "idle") return startRecording();
 };
-$("filebtn").onclick = () => $("file").click();
+$("filebtn").onclick = () => { closeMenus(); $("file").click(); };
 $("file").onchange = () => { const f = $("file").files[0]; $("file").value = ""; if (f) openFile(f); };
 $("resume").onclick = () => run ? pauseJob() : jobFile ? openFile(jobFile) : $("file").click();
 $("clearProject").onclick = async () => {
@@ -725,35 +870,27 @@ $("clearProject").onclick = async () => {
   await progress.clear();
   job = jobFile = null; renderJob(); status("ready");
 };
-$("langBtn").onclick = () => toggleMenu();
-addEventListener("pointerdown", e => { if (!e.target.closest(".lang")) toggleMenu(false); });
-$("langMenu").parentElement.addEventListener("keydown", e => {
-  if ($("langMenu").hidden) return;
-  const items = [...$("langMenu").children], i = items.indexOf(document.activeElement);
-  if (e.key === "Escape") { toggleMenu(false); $("langBtn").focus(); }
-  else if (e.key === "ArrowDown") items[(i + 1) % items.length].focus();
-  else if (e.key === "ArrowUp") items[(i - 1 + items.length) % items.length].focus();
-  else return;
-  e.preventDefault();
-});
+$("menuBtn").onclick = () => { toggle("extract", false); toggle("main"); };
+$("extract").onclick = () => { toggle("main", false); toggle("extract"); };
+addEventListener("pointerdown", e => { if (!e.target.closest(".menu, #menuBtn, #extract")) closeMenus(); });
+addEventListener("keydown", e => { if (e.key === "Escape") closeMenus(); });
+for (const b of $("extractMenu").children) b.onclick = () => { closeMenus(); extract(b.dataset.x); };
+$("renew").onclick = () => { closeMenus(); renew(); };
+$("openRecent").onclick = () => openSheet("recent");
+$("openSettings").onclick = () => openSheet("settings");
+$("openLanguages").onclick = () => openSheet("settings", "langGroup");
+for (const d of document.querySelectorAll("dialog")) {
+  d.querySelector(".close").onclick = () => d.close();
+  d.addEventListener("click", e => { if (e.target === d) d.close(); });
+}
+for (const b of document.querySelectorAll("[data-ui]")) b.onclick = () => { ui = b.dataset.ui; pref.set("ui", ui); applyUi(); };
+for (const b of document.querySelectorAll(".clear-recent")) b.onclick = () => {
+  if (!confirm(t("clearRecentAsk"))) return;
+  pref.set("recent", []); renderRecent();
+};
 addEventListener("dragover", e => e.preventDefault());
 addEventListener("drop", e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) openFile(f); });
-$("openPacks").onclick = () => { $("packError").textContent = ""; renderPacks(); $("packs").showModal(); };
-$("closePacks").onclick = () => $("packs").close();
-$("packs").addEventListener("click", e => { if (e.target === $("packs")) $("packs").close(); });
-$("search").oninput = renderPacks;
-$("copy").onclick = async () => {
-  try { native ? native.copy(allText()) : await navigator.clipboard.writeText(allText()); status("copied"); }
-  catch (err) { fail("errGeneric", { msg: err.message }); }
-};
-$("share").onclick = () => native ? native.share(allText()) : navigator.share({ text: allText() }).catch(() => {});
-$("txt").onclick = () => downloadBlob(new Blob([allText()], { type: "text/plain;charset=utf-8" }), `vazheh-${stamp()}.txt`);
-$("srt").onclick = () => downloadBlob(new Blob([subtitles()], { type: "application/x-subrip;charset=utf-8" }), `vazheh-${stamp()}.srt`);
-$("audio").onclick = () => {
-  const blob = lastAudio instanceof Blob ? lastAudio : wav(lastAudio);
-  const name = lastAudio instanceof File ? lastAudio.name : `vazheh-${stamp()}.wav`;
-  downloadBlob(blob, name);
-};
+$("search").oninput = () => { document.querySelector("#settings details").open = true; renderPacks(); };
 $("clear").onclick = clearAll;
 
 async function boot() {
@@ -765,7 +902,7 @@ async function boot() {
     const regs = await navigator.serviceWorker?.getRegistrations().catch(() => []) || [];
     for (const r of regs) await r.unregister();
     for (const k of await caches.keys()) if (k.startsWith("vazheh-app-")) await caches.delete(k);
-  } else if (!window.Android && "serviceWorker" in navigator && isSecureContext) {
+  } else if (!window.Android && location.protocol !== "chrome-extension:" && "serviceWorker" in navigator && isSecureContext) {
     try {
       await navigator.serviceWorker.register("sw.js");
       await navigator.serviceWorker.ready;
@@ -794,13 +931,30 @@ $("tidy").onchange = () => { pref.set("tidy", $("tidy").checked); renderTranscri
 
 // ---------- corrections ----------
 const history = [];
-function editWord(w) {
+function editWord(w, el) {
   if (["recording", "working", "starting"].includes(phase)) return fail("busy");
-  const next = prompt(t("editWord"), w.text);
-  if (next === null || next.trim() === w.text) return;
-  history.push(w.src.map(s => [s, s.fix]));
-  w.src.forEach((s, i) => s.fix = i ? "" : next.trim());
-  corrected();
+  const input = document.createElement("input");
+  input.className = "word-input"; input.value = w.text; input.dir = "auto";
+  input.setAttribute("aria-label", t("editWord")); input.enterKeyHint = "done";
+  const fit = () => input.size = Math.max(3, input.value.length + 1);
+  fit(); input.oninput = fit;
+  let over = false;
+  const done = keep => {
+    if (over) return;
+    over = true;
+    const next = input.value.trim();
+    if (!keep || next === w.text) return renderTranscript();
+    history.push(w.src.map(s => [s, s.fix]));
+    w.src.forEach((s, i) => s.fix = i ? "" : next);
+    corrected();
+  };
+  input.onkeydown = e => {
+    if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); done(true); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(false); }
+  };
+  input.onblur = () => done(true);
+  el.replaceWith(input);
+  input.focus(); input.select();
 }
 function corrected() { $("undoEdit").disabled = !history.length; save(); renderTranscript(); renderJob(); }
 $("undoEdit").onclick = () => {
@@ -817,6 +971,3 @@ $("times").checked = pref.get("times", false);
 $("times").onchange = () => { pref.set("times", $("times").checked); renderTranscript(); };
 $("list").value = pref.get("list", "");
 $("list").onchange = () => { pref.set("list", $("list").value); renderTranscript(); renderJob(); };
-$("vtt").onclick = () => downloadBlob(new Blob(["WEBVTT\n\n" + subtitles().replace(/(\d\d:\d\d:\d\d),(\d{3})/g, "$1.$2")], { type: "text/vtt;charset=utf-8" }), `vazheh-${stamp()}.vtt`);
-$("json").onclick = () => downloadBlob(new Blob([JSON.stringify({ version: 1, segments: segments.map(s => ({ lang: s.lang,
-  words: s.words.map(w => ({ start: w.start, end: w.end, recognised: w.text, text: w.fix ?? w.text })) })) }, null, 2)], { type: "application/json" }), `vazheh-${stamp()}.json`);

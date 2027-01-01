@@ -1,0 +1,9 @@
+Vazheh Lite for Chrome / Edge (version 135 or newer)
+
+1. Unzip. 2. Open chrome://extensions (or edge://extensions). 3. Turn on Developer mode.
+4. "Load unpacked" and choose the vazheh-chrome-lite folder. 5. Click the Vazheh icon.
+
+PRIVACY: when the browser cannot recognize a language on the computer itself (likely for Persian),
+the audio is sent to Google (Chrome) or Microsoft (Edge). The app asks before the first time.
+Check that your workplace allows this. If your administrator has turned speech recognition
+or the microphone off, this version will not get around that.

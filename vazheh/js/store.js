@@ -7,7 +7,9 @@ const inApk = () => !!window.Android?.hasModels();  // false in the small "lite"
 const bundled = name => inApk() && BASE_PACK.files.some(f => f.name === name);
 
 const CACHE = "vazheh-models-v1";
-const key = name => new URL("__models__/" + name + ".gz", location.href).href;
+// Cache Storage refuses chrome-extension: addresses, so the extension files its packs under a made-up https one.
+const HOME = location.protocol === "chrome-extension:" ? "https://vazheh.invalid/" : location.href;
+const key = name => new URL("__models__/" + name + ".gz", HOME).href;
 
 // With the local host, packs are real files in the models/ folder next to the app.
 const onDisk = async () => new Set(await (await api("models")).json());

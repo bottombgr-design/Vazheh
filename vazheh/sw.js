@@ -2,13 +2,13 @@
 const LOCAL = ["127.0.0.1", "localhost"].includes(self.location.hostname);
 // Offline app shell, plus the COOP / COEP headers that WebAssembly threads need on static hosts.
 // Change VERSION when any app file changes. Speech packs live in their own cache (js/store.js).
-const VERSION = "vazheh-app-v11";
+const VERSION = "vazheh-app-v16";
 const SHELL = [
   "./", "index.html", "styles.css", "manifest.webmanifest",
   "js/app.js", "js/catalog.js", "js/store.js", "js/engine.js", "js/asr-worker.js", "js/helper-worker.js",
   "js/worklet.js", "js/audio.js", "js/media.js", "js/progress.js", "js/persian.js", "js/correct.js", "js/server.js", "js/orb.js", "js/i18n.js",
   "js/vendor/mediabunny.min.mjs",
-  "img/orb.webp", "img/ring.webp", "img/core.webp", "icons/favicon.png", "icons/icon-192.png",
+  "img/sphere.webp", "icons/favicon.png", "icons/icon-192.png",
   "fonts/vazirmatn.woff2", "fonts/inter.woff2",
   "engine/tinyasr.wasm", "engine/tinyasr-relaxed.wasm", "engine/tinyasr-mt.wasm", "engine/tinyasr-mt-relaxed.wasm",
 ];

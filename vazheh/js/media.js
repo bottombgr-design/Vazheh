@@ -40,7 +40,7 @@ export function resampler(from) {
 }
 
 // the quietest 0.2 s in [from, to): cutting there avoids splitting a word
-function quietest(pcm, from, to) {
+export function quietest(pcm, from, to) {
   const win = RATE / 5, hop = RATE / 50;
   let best = to, low = Infinity;
   for (let o = from; o + win <= to; o += hop) {
@@ -121,4 +121,16 @@ export async function openMedia(file) {
     try { return await wholeFile(file); }
     catch (e) { throw e.name === "EncodingError" ? new Error("No readable audio in this file.") : e; }
   }
+}
+
+// cuts a part into up to n pieces at pauses, one per engine; short parts are not worth cutting
+export function split(pcm, n) {
+  n = Math.max(1, Math.min(n, Math.floor(pcm.length / (20 * RATE))));
+  const cuts = [0];
+  for (let i = 1; i < n; i++) {
+    const mark = Math.round(pcm.length * i / n);
+    cuts.push(quietest(pcm, mark - SEARCH, mark));
+  }
+  cuts.push(pcm.length);
+  return cuts.slice(1).map((end, i) => ({ offset: cuts[i] / RATE, pcm: pcm.slice(cuts[i], end) }));
 }

@@ -1,4 +1,4 @@
-# Vazheh Android test build (not yet compiled)
+# Vazheh Android app
 
 Keep this `android` folder next to the `vazheh` folder.
 
@@ -12,4 +12,4 @@ audio and video files, pause and resume, TXT/SRT/VTT/JSON saving, share, copy,
 Edit words, back button, speed and memory on a long file.
 
 Expect single-threaded recognition in WebView, so it may be slower than a desktop browser.
-There is no background transcription, app icon or release (AAB) setup yet.
+There is no background transcription or release (AAB) setup yet.

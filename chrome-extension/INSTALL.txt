@@ -1,0 +1,9 @@
+Vazheh for Chrome
+
+1. Unzip this folder somewhere you will keep it (Chrome runs it from there).
+2. Open chrome://extensions
+3. Turn on "Developer mode" (top right).
+4. Click "Load unpacked" and choose the vazheh-chrome folder.
+5. Click the Vazheh icon on the toolbar (pin it from the puzzle-piece menu).
+
+The first time, download English + Farsi. After that it works offline.
