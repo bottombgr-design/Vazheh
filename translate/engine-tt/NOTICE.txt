@@ -1,0 +1,3 @@
+tinytranslate by dkaraush, Apache License 2.0 (see LICENSE).
+https://github.com/dkaraush/tinytranslate at commit 7a5531ca12c0712394664dd7dc9f94d888c9a6c5
+The .wasm files are the unmodified builds from its web/ folder. Model files are downloaded from the same commit.

@@ -1,14 +1,30 @@
 # Vazheh
 
-On-device speech-to-text for Farsi and English.
+On-device speech to text, and (in Vazheh Translate) translation.
+
+## Use it
+
+| | Vazheh (speech to text) | Vazheh Translate (conversation and subtitles) |
+|---|---|---|
+| **Web** | https://bottombgr-design.github.io/Vazheh/vazheh/ | https://bottombgr-design.github.io/Vazheh/translate/ |
+| **Chrome extension** | `chrome-extension/` (or `chrome-extension-lite/`) | `chrome-extension-translate/` |
+| **Android** | `dist/vazheh.apk` | `dist/vazheh-translate.apk` |
+
+For an extension: download the repository, open `chrome://extensions`, turn on Developer mode, choose *Load unpacked* and pick the folder.
+The APKs in `dist/` are test builds signed with a temporary key.
+
+## Folders
 
 | Folder | What it is |
 |---|---|
-| `vazheh/` | Web app. On Windows, start it with `run-web.bat` and stop it with `stop-web.bat`. |
-| `android/` | Android wrapper. It copies `vazheh/` into the APK at build time. |
-| `chrome-extension/` | Chrome extension with the built-in speech engine. See `INSTALL.txt`. |
-| `chrome-extension-lite/` | Chrome extension that uses Chrome's own speech recognition, which may send audio online. See `INSTALL.txt`. |
-| `dist/vazheh.apk` | Version 0.7 test build, signed with a temporary test key, not a release key. |
+| `vazheh/` | Source of the speech-to-text app. On Windows, `run-web.bat` starts it. |
+| `translate/` | Source of Vazheh Translate. It reuses the speech parts of `vazheh/`. |
+| `sites/` | The two websites, as published by GitHub Pages. Built, do not edit. |
+| `web-root/` | The chooser page of the website. |
+| `android/` | Android apps: `app` (Vazheh) and `translate`. |
+| `tools/build.py` | Rebuilds `sites/` and `chrome-extension-translate/` from the sources. Run it after changing a source. |
 
-The extensions are built copies of the web app: a change in `vazheh/` does not reach them by itself.
-Model files and signing keys are not kept in this repository.
+## Languages
+
+Nothing is downloaded until a language is used. Translation comes from [tinytranslate](https://github.com/dkaraush/tinytranslate)
+(Apache 2.0) and speech recognition from tinyasr. Model files and signing keys are not kept in this repository.

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vazheh Translate</title>
+<meta name="description" content="Two-way spoken conversation and subtitle translation on your device.">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="img/sphere.webp" alt="" width="28" height="28">Vazheh Translate</div>
+  <nav role="tablist">
+    <button type="button" role="tab" id="tabTalk" aria-selected="true" aria-controls="talk">Conversation</button>
+    <button type="button" role="tab" id="tabSubs" aria-selected="false" aria-controls="subs">Subtitles</button>
+    <button type="button" id="openStorage">Storage</button>
+  </nav>
+</header>
+
+<div id="notice" role="status" aria-live="polite" hidden>
+  <span id="noticeText"></span>
+  <progress id="noticeBar" max="1" value="0" hidden></progress>
+  <button type="button" id="noticeAction" class="pill small primary" hidden></button>
+</div>
+
+<main>
+  <section id="talk" role="tabpanel">
+    <div class="tools">
+      <label><input type="checkbox" id="speak" checked> Read translations aloud</label>
+      <label><input type="checkbox" id="face"> Face to face</label>
+      <button type="button" id="clearTalk" class="pill small">Clear</button>
+    </div>
+    <div class="side" data-side="b">
+      <div class="side-head"><select aria-label="Language of the other person"></select></div>
+      <ol class="log" aria-live="polite"></ol>
+      <form class="say">
+        <button type="button" class="mic pill primary"></button>
+        <input type="text" dir="auto" enterkeyhint="send" placeholder="or type here">
+        <button type="submit" class="pill">Send</button>
+      </form>
+    </div>
+    <div class="side" data-side="a">
+      <div class="side-head"><select aria-label="Your language"></select></div>
+      <ol class="log" aria-live="polite"></ol>
+      <form class="say">
+        <button type="button" class="mic pill primary"></button>
+        <input type="text" dir="auto" enterkeyhint="send" placeholder="or type here">
+        <button type="submit" class="pill">Send</button>
+      </form>
+    </div>
+  </section>
+
+  <section id="subs" role="tabpanel" hidden>
+    <div class="card">
+      <div class="row">
+        <label>From <select id="from"></select></label>
+        <label>To <select id="to"></select></label>
+      </div>
+      <div class="row">
+        <button type="button" id="pick" class="pill">Choose a file</button>
+        <span id="fileName" class="muted" dir="auto">SRT, VTT, audio or video</span>
+        <input type="file" id="file" accept=".srt,.vtt,audio/*,video/*" hidden>
+      </div>
+      <div class="row">
+        <button type="button" id="go" class="pill primary" disabled>Translate</button>
+        <button type="button" id="stop" class="pill" hidden>Stop</button>
+      </div>
+    </div>
+    <div id="preview" hidden>
+      <video id="video" controls playsinline preload="metadata"></video>
+      <div id="caption" dir="auto"></div>
+    </div>
+    <div id="result" hidden>
+      <div class="row">
+        <input type="text" id="find" dir="auto" placeholder="Find">
+        <input type="text" id="replace" dir="auto" placeholder="Replace with">
+        <button type="button" id="replaceAll" class="pill small">Replace all</button>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="both"> Both languages in the file</label>
+        <button type="button" class="pill small primary" data-save="srt">Save SRT</button>
+        <button type="button" class="pill small" data-save="vtt">Save VTT</button>
+      </div>
+      <ol id="cues"></ol>
+    </div>
+  </section>
+</main>
+
+<dialog id="storage" aria-labelledby="storageTitle">
+  <div class="sheet-head"><h2 id="storageTitle">Downloaded languages</h2><button type="button" class="pill small" id="closeStorage">Close</button></div>
+  <p class="muted">A language is downloaded when you first use it. Removing it frees space.</p>
+  <ul id="stored"></ul>
+  <p class="muted"><a href="engine-tt/NOTICE.txt" target="_blank" rel="noopener">Translation by tinytranslate</a> · speech by tinyasr</p>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,13 @@
+plugins { id "com.android.application" }
+android {
+    namespace "app.vazheh.translate"
+    compileSdk 35
+    defaultConfig { applicationId "app.vazheh.translate"; minSdk 26; targetSdk 35; versionCode 1; versionName "1.0" }
+    sourceSets.main.assets.srcDirs += layout.buildDirectory.dir("web").get().asFile
+}
+// sites/translate is built by tools/build.py; it is copied into the APK at build time
+tasks.register("copyWeb", Sync) {
+    from("../../sites/translate") { exclude "sw.js" }
+    into layout.buildDirectory.dir("web/www")
+}
+preBuild.dependsOn "copyWeb"
